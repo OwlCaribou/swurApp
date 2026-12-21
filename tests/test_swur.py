@@ -18,14 +18,12 @@ def app(tmp_path):
 
 
 def test_get_tag_id(app):
-    mock_response = MagicMock()
-    mock_response.read.return_value = json.dumps([
+    response = [
         {"id": 1, "label": "ignore"},
         {"id": 2, "label": "other"}
-    ]).encode()
-    mock_response.status = 200
+    ]
 
-    app.sonarr_client.call_endpoint.return_value = mock_response
+    app.sonarr_client.call_endpoint.return_value = response
 
     tag_id = app.get_tag_id()
 
@@ -33,21 +31,18 @@ def test_get_tag_id(app):
 
 
 def test_get_tag_id_not_found(app):
-    mock_response = MagicMock()
-    mock_response.read.return_value = json.dumps([
+    response = [
         {"id": 2, "label": "other"}
-    ]).encode()
-    mock_response.status = 200
+    ]
 
-    app.sonarr_client.call_endpoint.return_value = mock_response
+    app.sonarr_client.call_endpoint.return_value = response
 
     tag_id = app.get_tag_id()
 
     assert tag_id is None
 
-def test_get_tracked_series_ids_skips_empty_seasons(app):
-    mock_response = MagicMock()
-    mock_response.read.return_value = json.dumps([
+def test_get_tracked_series_skips_empty_seasons(app):
+    response = [
         {
             "id": 1,
             "title": "Show Empty Seasons",
@@ -64,21 +59,19 @@ def test_get_tracked_series_ids_skips_empty_seasons(app):
                 {"seasonNumber": 1, "monitored": True},
             ],
         },
-    ]).encode()
-    mock_response.status = 200
+    ]
 
-    app.sonarr_client.call_endpoint.return_value = mock_response
+    app.sonarr_client.call_endpoint.return_value = response
 
-    tracked = app.get_tracked_series_ids(ignore_tag_id=999)
+    tracked = app.get_tracked_series(ignore_tag_id=999)
 
     assert len(tracked) == 1
     assert tracked[0].id == 2
     assert tracked[0].latest_season == 1
 
 
-def test_get_tracked_series_ids(app):
-    mock_response = MagicMock()
-    mock_response.read.return_value = json.dumps([
+def test_get_tracked_series(app):
+    response = [
         {
             "id": 1,
             "title": "Show A",
@@ -128,12 +121,11 @@ def test_get_tracked_series_ids(app):
             "tags": [],
             "seasons": [ ],
         },
-    ]).encode()
-    mock_response.status = 200
+    ]
 
-    app.sonarr_client.call_endpoint.return_value = mock_response
+    app.sonarr_client.call_endpoint.return_value = response
 
-    tracked = app.get_tracked_series_ids(ignore_tag_id=456)
+    tracked = app.get_tracked_series(ignore_tag_id=456)
 
     assert len(tracked) == 1
     assert tracked[0].id == 1
@@ -141,9 +133,8 @@ def test_get_tracked_series_ids(app):
     assert tracked[0].runtime == 0
 
 
-def test_get_tracked_series_ids_none_match(app):
-    mock_response = MagicMock()
-    mock_response.read.return_value = json.dumps([
+def test_get_tracked_series_none_match(app):
+    response = [
         # Not monitored
         {
             "id": 1,
@@ -160,12 +151,11 @@ def test_get_tracked_series_ids_none_match(app):
             "tags": [456],
             "seasons": [{"seasonNumber": 1, "monitored": True}],
         },
-    ]).encode()
-    mock_response.status = 200
+    ]
 
-    app.sonarr_client.call_endpoint.return_value = mock_response
+    app.sonarr_client.call_endpoint.return_value = response
 
-    tracked = app.get_tracked_series_ids(ignore_tag_id=456)
+    tracked = app.get_tracked_series(ignore_tag_id=456)
 
     assert tracked == []
 
@@ -217,10 +207,6 @@ def test_monitor_episodes_calls_endpoint_and_logs(app):
         MagicMock(id=102, title="Episode 102", has_aired=False, is_monitored=False),
     ]
 
-    mock_response = MagicMock()
-    mock_response.status = 200
-    app.sonarr_client.call_endpoint.return_value = mock_response
-
     app.monitor_episodes(mock_episodes, True)
 
     app.sonarr_client.call_endpoint.assert_called_with(
@@ -235,14 +221,12 @@ def test_get_episodes_for_series_returns_correct_episode_objects(app):
     past_date = (now - timedelta(days=1)).strftime(swur.AIR_DATE_FORMAT)
     future_date = (now + timedelta(days=1)).strftime(swur.AIR_DATE_FORMAT)
 
-    mock_response = MagicMock()
-    mock_response.read.return_value = json.dumps([
+    response = [
         {"id": 101, "title": "Episode 101", "airDateUtc": past_date, "monitored": True},
         {"id": 102, "title": "Episode 102", "airDateUtc": future_date, "monitored": False},
-    ]).encode()
-    mock_response.status = 200
+    ]
 
-    app.sonarr_client.call_endpoint.return_value = mock_response
+    app.sonarr_client.call_endpoint.return_value = response
 
     episodes = app.get_episodes_for_series(series_id=10, season=3)
 
@@ -265,9 +249,8 @@ def test_get_episodes_for_series_returns_correct_episode_objects(app):
     assert episodes[1].title == 'Episode 102'
 
 
-def test_get_tracked_series_ids_includes_runtime(app):
-    mock_response = MagicMock()
-    mock_response.read.return_value = json.dumps([
+def test_get_tracked_series_includes_runtime(app):
+    response = [
         {
             "id": 1,
             "title": "Show A",
@@ -276,17 +259,16 @@ def test_get_tracked_series_ids_includes_runtime(app):
             "runtime": 45,
             "seasons": [{"seasonNumber": 1, "monitored": True}],
         },
-    ]).encode()
-    app.sonarr_client.call_endpoint.return_value = mock_response
+    ]
+    app.sonarr_client.call_endpoint.return_value = response
 
-    tracked = app.get_tracked_series_ids(ignore_tag_id=None)
+    tracked = app.get_tracked_series(ignore_tag_id=None)
 
     assert tracked[0].runtime == 45
 
 
-def test_get_tracked_series_ids_null_runtime_defaults_to_zero(app):
-    mock_response = MagicMock()
-    mock_response.read.return_value = json.dumps([
+def test_get_tracked_series_null_runtime_defaults_to_zero(app):
+    response = [
         {
             "id": 1,
             "title": "Show A",
@@ -295,18 +277,12 @@ def test_get_tracked_series_ids_null_runtime_defaults_to_zero(app):
             "runtime": None,
             "seasons": [{"seasonNumber": 1, "monitored": True}],
         },
-    ]).encode()
-    app.sonarr_client.call_endpoint.return_value = mock_response
+    ]
+    app.sonarr_client.call_endpoint.return_value = response
 
-    tracked = app.get_tracked_series_ids(ignore_tag_id=None)
+    tracked = app.get_tracked_series(ignore_tag_id=None)
 
     assert tracked[0].runtime == 0
-
-
-def _episodes_response(episodes):
-    mock_response = MagicMock()
-    mock_response.read.return_value = json.dumps(episodes).encode()
-    return mock_response
 
 
 def test_wait_until_end_is_default():
@@ -350,7 +326,7 @@ def test_get_episodes_for_series_has_aired(app, aired_mins_ago, ep_runtime, seri
     episode = {"id": 101, "title": "Episode", "airDateUtc": air_date, "monitored": False}
     if ep_runtime is not MISSING:
         episode["runtime"] = ep_runtime
-    app.sonarr_client.call_endpoint.return_value = _episodes_response([episode])
+    app.sonarr_client.call_endpoint.return_value = [episode]
 
     episodes = app.get_episodes_for_series(series_id=10, season=1, series_runtime=series_runtime)
 
@@ -359,11 +335,11 @@ def test_get_episodes_for_series_has_aired(app, aired_mins_ago, ep_runtime, seri
 
 def test_get_episodes_for_series_skips_episodes_without_air_date(app):
     aired = (datetime.now(timezone.utc) - timedelta(days=1)).strftime(swur.AIR_DATE_FORMAT)
-    app.sonarr_client.call_endpoint.return_value = _episodes_response([
+    app.sonarr_client.call_endpoint.return_value = [
         {"id": 101, "title": "No air date key", "monitored": True},
         {"id": 102, "title": "Null air date", "airDateUtc": None, "monitored": True},
         {"id": 103, "title": "Aired", "airDateUtc": aired, "monitored": False},
-    ])
+    ]
 
     episodes = app.get_episodes_for_series(series_id=10, season=1)
 
@@ -372,20 +348,20 @@ def test_get_episodes_for_series_skips_episodes_without_air_date(app):
 
 def test_run_passes_results_between_steps(app):
     app.get_tag_id = MagicMock(return_value=7)
-    app.get_tracked_series_ids = MagicMock(return_value=["series"])
+    app.get_tracked_series = MagicMock(return_value=["series"])
     app.track_episodes = MagicMock()
 
     app.run()
 
-    app.get_tracked_series_ids.assert_called_once_with(7)
+    app.get_tracked_series.assert_called_once_with(7)
     app.track_episodes.assert_called_once_with(["series"])
 
 
 def test_get_episodes_for_series_sets_episode_number(app):
-    app.sonarr_client.call_endpoint.return_value = _episodes_response([
+    app.sonarr_client.call_endpoint.return_value = [
         {"id": 101, "title": "Episode", "airDateUtc": "2026-01-01T20:00:00Z", "monitored": False,
          "seasonNumber": 2, "episodeNumber": 5},
-    ])
+    ]
 
     episodes = app.get_episodes_for_series(series_id=10, season=2)
 
@@ -467,11 +443,11 @@ def test_track_episodes_saves_last_aired(app, tmp_path):
 def test_track_episodes_next_run_skips_previously_aired(app, tmp_path):
     app.monitor_episodes = MagicMock()
     old_episode = {"id": 101, "title": "Old", "airDateUtc": "2020-01-01T00:00:00Z", "seasonNumber": 1, "episodeNumber": 1}
-    app.sonarr_client.call_endpoint.return_value = _episodes_response([{**old_episode, "monitored": True}])
+    app.sonarr_client.call_endpoint.return_value = [{**old_episode, "monitored": True}]
     app.track_episodes([swur.Series(id=1, latest_season=1)])
 
     # The user deletes the episode and Sonarr unmonitors it
-    app.sonarr_client.call_endpoint.return_value = _episodes_response([{**old_episode, "monitored": False}])
+    app.sonarr_client.call_endpoint.return_value = [{**old_episode, "monitored": False}]
     app.track_episodes([swur.Series(id=1, latest_season=1)])
 
     app.monitor_episodes.assert_not_called()
@@ -481,7 +457,7 @@ def test_track_episodes_monitors_after_delay_change(app, tmp_path):
     app.monitor_episodes = MagicMock()
     air_date = (datetime.now(timezone.utc) - timedelta(minutes=30)).strftime(swur.AIR_DATE_FORMAT)
     episode = {"id": 102, "title": "New", "airDateUtc": air_date, "seasonNumber": 1, "episodeNumber": 2, "monitored": False}
-    app.sonarr_client.call_endpoint.return_value = _episodes_response([episode])
+    app.sonarr_client.call_endpoint.return_value = [episode]
 
     # Not aired yet with a long delay, then aired once the delay is lowered
     app.extra_delay = 60
