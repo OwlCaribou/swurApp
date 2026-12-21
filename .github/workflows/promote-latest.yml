@@ -12,6 +12,9 @@ on:
           - major
         default: patch
 
+permissions:
+  contents: read
+
 jobs:
   promote:
     runs-on: ubuntu-latest

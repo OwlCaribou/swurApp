@@ -20,6 +20,12 @@ def test_parse_bool_invalid(value):
 REQUIRED_ARGS = ["--api-key", "abcd123", "--base-url", "http://localhost:8989"]
 
 
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch):
+    for name in ("API_KEY", "BASE_URL", "LOG_LEVEL"):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.mark.parametrize("args, attr, expected", [
     ([], "ignore_tag_name", "ignore"),
     ([], "log_level", swur.logging.INFO),
@@ -33,7 +39,6 @@ REQUIRED_ARGS = ["--api-key", "abcd123", "--base-url", "http://localhost:8989"]
     (["--extra-delay", "-30"], "extra_delay", -30),
 ])
 def test_build_parser_valid(monkeypatch, args, attr, expected):
-    monkeypatch.delenv("LOG_LEVEL", raising=False)
     parsed = swur.build_parser().parse_args(REQUIRED_ARGS + args)
     assert getattr(parsed, attr) == expected
 
@@ -53,9 +58,38 @@ def test_build_parser_valid(monkeypatch, args, attr, expected):
     REQUIRED_ARGS + ["--state-file", "/tmp/state.json"],  # Not configurable
 ])
 def test_build_parser_invalid(monkeypatch, args):
-    monkeypatch.delenv("LOG_LEVEL", raising=False)
     with pytest.raises(SystemExit) as exc:
-        swur.build_parser().parse_args(args)
+        swur.parse_args(args)
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("env, args, expected_key, expected_url", [
+    ({"API_KEY": "env-key", "BASE_URL": "http://env:8989"}, [], "env-key", "http://env:8989"),
+    ({"API_KEY": " env-key "}, ["--base-url", "http://flag:8989"], "env-key", "http://flag:8989"),
+    ({"API_KEY": "env-key", "BASE_URL": "http://env:8989"}, REQUIRED_ARGS, "abcd123", "http://localhost:8989"),
+])
+def test_parse_args_from_env(monkeypatch, env, args, expected_key, expected_url):
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+
+    parsed = swur.parse_args(args)
+
+    assert (parsed.api_key, parsed.base_url) == (expected_key, expected_url)
+
+
+@pytest.mark.parametrize("env", [
+    {},
+    {"API_KEY": "env-key"},
+    {"BASE_URL": "http://env:8989"},
+    {"API_KEY": "", "BASE_URL": "http://env:8989"},
+    {"API_KEY": "env-key", "BASE_URL": "not-a-url"},
+])
+def test_parse_args_missing_or_invalid_env(monkeypatch, env):
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+
+    with pytest.raises(SystemExit) as exc:
+        swur.parse_args([])
     assert exc.value.code == 2
 
 
@@ -72,7 +106,6 @@ def test_build_parser_invalid_log_level_env(monkeypatch):
 
 
 def test_describe_config_excludes_sensitive_values(monkeypatch):
-    monkeypatch.delenv("LOG_LEVEL", raising=False)
     args = swur.build_parser().parse_args([
         "--api-key", "secret-key", "--base-url", "http://secret-host:8989",
         "--ignore-tag-name", "skip", "--wait-until-end", "false", "--extra-delay", "-15",
@@ -85,7 +118,6 @@ def test_describe_config_excludes_sensitive_values(monkeypatch):
 
 
 def test_main_passes_arguments_to_app(monkeypatch):
-    monkeypatch.delenv("LOG_LEVEL", raising=False)
     mock_app_class = MagicMock()
     monkeypatch.setattr(swur, "SwurApp", mock_app_class)
 
@@ -102,7 +134,6 @@ def test_main_passes_arguments_to_app(monkeypatch):
 
 
 def test_main_logs_state_file(monkeypatch, caplog):
-    monkeypatch.delenv("LOG_LEVEL", raising=False)
     monkeypatch.setattr(swur, "SwurApp", MagicMock())
     caplog.set_level(swur.logging.INFO)
 

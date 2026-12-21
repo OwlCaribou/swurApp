@@ -15,7 +15,7 @@ swurApp unmonitors Sonarr episodes until they have aired, then re-monitors them.
 
 ### Tests
 
-- Run the suite before and after changes: `pip install -r requirements.txt && pytest`
+- Run the suite before and after changes: `pip install -r requirements-dev.txt && pytest`
 - Add or update tests in `tests/` for any behavior change or bug fix.
 - Prefer `@pytest.mark.parametrize` tables over separate near-identical tests when cases differ only in inputs and expected output (see `test_get_episodes_for_series_has_aired`).
 
@@ -31,7 +31,7 @@ Update `README.md` when a change affects users, in particular:
 
 Keep these in sync with any parameter changes:
 
-- `Dockerfile` `CMD` (passes env vars through to `swur.py`; give optional vars a default, e.g. `${WAIT_UNTIL_END:-True}`, so an unset var doesn't break argument parsing)
+- `Dockerfile` `CMD` (passes env vars through to `swur.py`, except `API_KEY` and `BASE_URL`, which `swur.py` reads from the environment so the key stays out of the process list; give optional vars a default, e.g. `${WAIT_UNTIL_END:-True}`, so an unset var doesn't break argument parsing)
 - New arguments should validate their values with an argparse `type` so bad input fails immediately at startup. `swur.py` exits with code 2 on invalid arguments, and the `CMD` loop relies on that to stop the container instead of retrying
 - `docker-compose.yml` (documents required and optional env vars)
 - `LOGGED_ARGS` in `swur.py` (arguments logged at startup; add new non-sensitive ones, never secrets or URLs)

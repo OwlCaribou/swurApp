@@ -37,7 +37,7 @@ swurApp remembers the latest aired episode of each series, so episodes you delet
 - A Sonarr instance (duh)
 - Either of the following:
     - Docker (including Docker Compose)
-    - python3 and git
+    - Python 3.10+ and git
 
 ## Installation
 
@@ -69,16 +69,18 @@ In both Docker options, `/config` holds `state.json`. Keep it mounted so the fil
 ### Option 3: Python and cron
 
 - Clone this repo ( `git clone https://github.com/OwlCaribou/swurApp` )
+- Install the dependencies from the directory you cloned it to: `pip install -r requirements.txt`
 - Run swurApp every hour/day/etc. For example, to run in crontab every hour at the top of the hour:
     - `0 * * * * /usr/bin/env python3 /path/to/swurApp/swur.py --api-key YOUR_API_KEY --base-url http://sonarr.example.com`
+    - You can set the `API_KEY` and `BASE_URL` environment variables instead of passing `--api-key` and `--base-url`. This keeps the API key out of the process list.
 - (Recommended) Run `git pull` from the directory you downloaded it to get updates
 
 ## Parameters
 
 | Python Parameter              | Docker Environment Variable | Required | Description                                                                                                                                                                                                                                                                                                                                                                   | Default  |
 |-------------------------------|-----------------------------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------|
-| `--api-key`                   | API_KEY                     | Yes      | The API key used to authenticate requests with the Sonarr instance. Get this under "Settings" -> "General" -> "API Key"                                                                                                                                                                                                                                                       | None     |
-| `--base-url`                  | BASE_URL                    | Yes      | The full base URL of your Sonarr server, including scheme (`http/https`), host, and port. For example: "`http://192.168.1.1:8989`" or "`https://sonarr.example.com`"                                                                                                                                                                                                          | None     |
+| `--api-key`                   | API_KEY                     | Yes      | The API key used to authenticate requests with the Sonarr instance. Get this under "Settings" -> "General" -> "API Key". When running the script directly, the `API_KEY` environment variable is used if the flag is not given                                                                                                                                                                                                                                                       | None     |
+| `--base-url`                  | BASE_URL                    | Yes      | The full base URL of your Sonarr server, including scheme (`http/https`), host, and port. For example: "`http://192.168.1.1:8989`" or "`https://sonarr.example.com`". When running the script directly, the `BASE_URL` environment variable is used if the flag is not given                                                                                                                                                                                                          | None     |
 | N/A                           | CHECK_INTERVAL              | No       | How often to monitor and unmonitor episodes, in minutes. The deprecated `DELAY_IN_MINUTES` is still accepted for legacy setups if this is not set, but it is recommended to switch.                                                                                                                                                                                           | 60       |
 | `--extra-delay`               | EXTRA_DELAY                 | No       | Additional minutes to wait before monitoring an episode. Added on top of the air date, or the air date + runtime when `WAIT_UNTIL_END` is `True`. Can be negative to monitor episodes earlier, e.g. `-10` with `WAIT_UNTIL_END=True` monitors 10 minutes before the episode finishes airing.                                                                                  | `0`      |
 | `--ignore-tag-name`           | IGNORE_TAG_NAME             | No       | The tag name for series that should not be processed by swurApp                                                                                                                                                                                                                                                                                                               | `ignore` |

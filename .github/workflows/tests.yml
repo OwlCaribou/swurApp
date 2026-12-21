@@ -13,14 +13,19 @@ on:
     paths:
       - '**.py'
       - 'requirements.txt'
+      - 'requirements-dev.txt'
       - 'Dockerfile'
       - '.github/workflows/tests.yml'
   pull_request:
     paths:
       - '**.py'
       - 'requirements.txt'
+      - 'requirements-dev.txt'
       - 'Dockerfile'
       - '.github/workflows/tests.yml'
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -37,7 +42,7 @@ jobs:
           python-version: '3.14'
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Run tests
         run: pytest

@@ -94,24 +94,24 @@ class SwurApp:
 
     def run(self) -> None:
         ignore_tag_id = self.get_tag_id()
-        tracked_series_ids = self.get_tracked_series_ids(ignore_tag_id)
-        self.track_episodes(tracked_series_ids)
+        tracked_series = self.get_tracked_series(ignore_tag_id)
+        self.track_episodes(tracked_series)
 
     def get_tag_id(self) -> Optional[int]:
-        response = self.sonarr_client.call_endpoint("GET", "/tag")
+        tags = self.sonarr_client.call_endpoint("GET", "/tag")
 
-        ignored_tag_id = next((item["id"] for item in json.loads(response.read().decode()) if item["label"] == self.tag_name), None)
+        ignored_tag_id = next((item["id"] for item in tags if item["label"] == self.tag_name), None)
 
         if ignored_tag_id is None:
             self.logger.info(f"Could not find a tag with label \"{self.tag_name}\". Tracking all series.")
 
         return ignored_tag_id
 
-    def get_tracked_series_ids(self, ignore_tag_id: Optional[int]) -> List[Series]:
-        response = self.sonarr_client.call_endpoint("GET", "/series")
+    def get_tracked_series(self, ignore_tag_id: Optional[int]) -> List[Series]:
+        all_series = self.sonarr_client.call_endpoint("GET", "/series")
         tracked = []
 
-        for series in json.loads(response.read().decode()):
+        for series in all_series:
             self.logger.debug(f"Checking series \"{series['title']}\".")
 
             # Only consider shows that are monitored and not tagged, with the latest season being monitored as well
@@ -140,13 +140,13 @@ class SwurApp:
 
         return tracked
 
-    def track_episodes(self, tracked_series_ids: List[Series]) -> None:
+    def track_episodes(self, tracked_series: List[Series]) -> None:
         episodes_to_monitor = []
         episodes_to_unmonitor = []
         last_aired = load_last_aired(self.state_file)
         new_last_aired = dict(last_aired)
 
-        for series in tracked_series_ids:
+        for series in tracked_series:
             episodes = self.get_episodes_for_series(series.id, series.latest_season, series.runtime)
             series_last_aired = last_aired.get(series.id)
 
@@ -208,7 +208,7 @@ class SwurApp:
         now = datetime.now(timezone.utc)
         episodes = []
 
-        for episode in json.loads(response.read().decode()):
+        for episode in response:
             self.logger.debug(f"Found episode: {episode['title']}")
 
             # airDateUtc is not always present. If this is the case, skip the episode and leave it as-is down the line
@@ -281,8 +281,11 @@ def _parse_log_level(value: str) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--api-key", required=True, type=_parse_non_empty, help="(Required) The API key for the Sonarr instance")
-    parser.add_argument("--base-url", required=True, type=_parse_base_url, help="(Required) The base URL (scheme, host, and port) for the Sonarr instance")
+    # The API key and base URL can come from the environment, which keeps the key out of the process list
+    parser.add_argument("--api-key", type=_parse_non_empty, default=os.getenv("API_KEY"),
+                        help="(Required) The API key for the Sonarr instance. Defaults to the API_KEY environment variable")
+    parser.add_argument("--base-url", type=_parse_base_url, default=os.getenv("BASE_URL"),
+                        help="(Required) The base URL (scheme, host, and port) for the Sonarr instance. Defaults to the BASE_URL environment variable")
     parser.add_argument("--ignore-tag-name", type=_parse_non_empty, default="ignore",
                         help="(Optional) The name of the tag for series that swurApp should NOT track. \"ignore\" by default.")
     parser.add_argument("--log-level", type=_parse_log_level, default=os.getenv("LOG_LEVEL", "INFO"),
@@ -302,8 +305,19 @@ def describe_config(args: argparse.Namespace) -> str:
     return ", ".join(f"{name}={getattr(args, name)}" for name in LOGGED_ARGS)
 
 
+def parse_args(argv: List[str] | None = None) -> argparse.Namespace:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    # Exits with code 2, like any other invalid argument
+    if args.api_key is None:
+        parser.error("--api-key or the API_KEY environment variable is required")
+    if args.base_url is None:
+        parser.error("--base-url or the BASE_URL environment variable is required")
+    return args
+
+
 def main(argv: List[str] | None = None) -> None:
-    args = build_parser().parse_args(argv)
+    args = parse_args(argv)
 
     logging.basicConfig(level=args.log_level)
     logger = logging.getLogger(__name__)
