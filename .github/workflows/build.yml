@@ -8,6 +8,9 @@ on:
         required: true
         default: main
 
+permissions:
+  contents: read
+
 jobs:
   tests:
     uses: ./.github/workflows/tests.yml
