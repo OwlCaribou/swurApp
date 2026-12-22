@@ -22,7 +22,7 @@ REQUIRED_ARGS = ["--api-key", "abcd123", "--base-url", "http://localhost:8989"]
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for name in ("API_KEY", "BASE_URL", "LOG_LEVEL"):
+    for name in ("API_KEY", "BASE_URL", "LOG_LEVEL", "SWUR_REPEAT_RUN"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -131,6 +131,18 @@ def test_main_passes_arguments_to_app(monkeypatch):
         extra_delay=15,
     )
     mock_app_class.return_value.run.assert_called_once_with()
+
+
+@pytest.mark.parametrize("repeat_run, expected", [(None, True), ("1", False)])
+def test_main_logs_config_only_on_first_run(monkeypatch, caplog, repeat_run, expected):
+    if repeat_run is not None:
+        monkeypatch.setenv("SWUR_REPEAT_RUN", repeat_run)
+    monkeypatch.setattr(swur, "SwurApp", MagicMock())
+    caplog.set_level(swur.logging.INFO)
+
+    swur.main(REQUIRED_ARGS)
+
+    assert ("Starting with" in caplog.text) is expected
 
 
 def test_main_logs_state_file(monkeypatch, caplog):
