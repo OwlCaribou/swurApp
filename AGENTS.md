@@ -38,7 +38,7 @@ Keep these in sync with any parameter changes:
 
 `SWUR_DOCKER` is set by the `Dockerfile` so `state.json` is stored in `/config` instead of next to `swur.py`. It is internal, not a user parameter: don't add it to the README or `docker-compose.yml`, and don't make the state file location configurable.
 
-`SWUR_REPEAT_RUN` is likewise internal: the `Dockerfile` `CMD` loop sets it after the first run so the startup config is only logged once per container start.
+`SWUR_REPEAT_RUN` is likewise internal: the `Dockerfile` `CMD` loop sets it after the first run so the startup config and state file location are only logged once per container start.
 
 ## CI / release
 
