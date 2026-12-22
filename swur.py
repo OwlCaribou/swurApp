@@ -321,7 +321,9 @@ def main(argv: List[str] | None = None) -> None:
 
     logging.basicConfig(level=args.log_level)
     logger = logging.getLogger(__name__)
-    logger.info(f"Starting with {describe_config(args)}")
+    # The Docker image runs swur.py in a loop and sets SWUR_REPEAT_RUN after the first run, so this is logged once per container start
+    if not os.getenv("SWUR_REPEAT_RUN"):
+        logger.info(f"Starting with {describe_config(args)}")
     logger.info(f"Storing the last aired episode of each series in \"{get_state_file()}\"")
     app = SwurApp(
         api_key=args.api_key,
